@@ -1,4 +1,4 @@
-/* Quarter Section layered map renderer v1.0.0
+/* Quarter Section layered map renderer v1.1.0
    Reads game state from window.QS and draws into <div id="qs">.
    Fixed data (soils, elevation, creek, roads) lives here; only QS changes per map. */
 (function(){
@@ -62,13 +62,14 @@ if(E.ricks){const[x,y]=xy(E.ricks);[[4,6],[18,10],[8,20]].forEach(p=>s+=`<rect x
 if(E.farmCrossing&&RAIL==='built'){const[,y]=xy(E.farmCrossing),ym=y+18,tx=110+0.24*(ym-34);s+=`<rect x="${(tx-8).toFixed(1)}" y="${ym-6}" width="16" height="12" fill="#FAC775" stroke="#633806" stroke-width="1.5"/>`}
 return s}
 function railSVG(op){if(RAIL==='none')return'';return`<g opacity="${op}">`+(RAIL==='built'?ln(110,34,185,346,'#2C2C2A',4)+ln(110,34,185,346,'#F1EFE8',1.2,' stroke-dasharray="2 6"')+'<circle cx="134" cy="136" r="7" fill="none" stroke="#A32D2D" stroke-width="2"/><rect x="175" y="331" width="16" height="14" fill="none" stroke="#A32D2D" stroke-width="2"/>':ln(110,34,185,346,'#2C2C2A',2.5,' stroke-dasharray="7 5"'))+'</g>'}
+function fences(halo){let s='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const x=46+36*c,y=40+36*r;
+if(c<7&&grp(G[r][c])!==grp(G[r][c+1])){if(halo)s+=ln(x+36,y,x+36,y+36,'#ffffff',3.5,' opacity="0.75"');s+=ln(x+36,y,x+36,y+36,'#633806',halo?1.8:1.5)}
+if(r<7&&grp(G[r][c])!==grp(G[r+1][c])){if(halo)s+=ln(x,y+36,x+36,y+36,'#ffffff',3.5,' opacity="0.75"');s+=ln(x,y+36,x+36,y+36,'#633806',halo?1.8:1.5)}}return s}
+const edgeKey=(y)=>ln(40,y,60,y,'#ffffff',3.5,' opacity="0.75"')+ln(40,y,60,y,'#633806',1.8)+`<text x="68" y="${y}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Field edges (where use changes)</text>`;
 function render(){let s=DEFS,ly=376;const n={};for(const row of G)for(const k of row)n[k]=(n[k]||0)+1;
 if(layer==='use'){
 for(let r=0;r<8;r++)for(let c=0;c<8;c++)s+=`<rect x="${46+36*c}" y="${40+36*r}" width="36" height="36" fill="url(#${T[G[r][c]][0]})"/>`;
-for(let r=0;r<8;r++)for(let c=0;c<8;c++){const x=46+36*c,y=40+36*r;
-if(c<7&&grp(G[r][c])!==grp(G[r][c+1]))s+=ln(x+36,y,x+36,y+36,'#633806',1.5);
-if(r<7&&grp(G[r][c])!==grp(G[r+1][c]))s+=ln(x,y+36,x+36,y+36,'#633806',1.5)}
-s+=BORDER+creek(1);
+s+=fences(false)+BORDER+creek(1);
 TREES.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#3B6D11" stroke="#173404" stroke-width="0.5"/>`);
 for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(G[r][c]==='H')s+=house(46+36*c,40+36*r);
 s+=ROADS+railSVG(1)+extrasSVG();
@@ -88,7 +89,7 @@ if(EXTRAS.ricks)items.push([(x,y)=>`<rect x="${x+4}" y="${y-4}" width="11" heigh
 items.forEach((it,i)=>{const x=i%2?210:40;ly=376+24*Math.floor(i/2);s+=it[0](x,ly)+`<text x="${x+28}" y="${ly}" dominant-baseline="central" ${TX}>${it[1]}</text>`});
 }else if(layer==='topo'){
 for(let r=0;r<8;r++)for(let c=0;c<8;c++)s+=`<rect x="${46+36*c}" y="${40+36*r}" width="36" height="36" fill="${mix(TS,cellFt(r,c))}"/>`;
-s+=contours()+BORDER+creek(.9)+ROADS+railSVG(.5);
+s+=contours()+fences(true)+BORDER+creek(.9)+ROADS+railSVG(.5);
 for(let r=0;r<8;r++)for(let c=0;c<8;c++){const i=r*8+c,sl=SLP[i],a=ASP[i]*Math.PI/180,cx=64+36*c,cy=52+36*r;
 if(sl<1)s+=dot(cx,cy,1.8,'#2C2C2A');else{const L=5+Math.min(sl,7)*0.9,dx=Math.sin(a)*L,dy=-Math.cos(a)*L;s+=ln((cx-dx).toFixed(1),(cy-dy).toFixed(1),(cx+dx).toFixed(1),(cy+dy).toFixed(1),'#2C2C2A',1.3,' marker-end="url(#ar)"')}
 s+=`<text x="${cx}" y="${68+36*r}" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#412402">${sl.toFixed(1)}%</text>`}
@@ -96,6 +97,7 @@ s+=`<text x="${cx}" y="${68+36*r}" text-anchor="middle" dominant-baseline="centr
 ly=400;s+=ln(40,ly,60,ly,'#2C2C2A',1.3,' marker-end="url(#ar)"')+`<text x="68" y="${ly}" dominant-baseline="central" ${TX}>Downhill · % is the cell's slope · dot: level</text>`;
 ly+=22;s+=ln(40,ly,60,ly,'#633806',1.1)+`<text x="68" y="${ly}" dominant-baseline="central" ${TX}>Contours every 5 ft</text>`;
 ly+=20;s+=`<text x="40" y="${ly}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Elevation: USGS survey, sampled every 50 m</text>`;
+ly+=20;s+=edgeKey(ly);
 }else{
 let tot=0,wt=0;
 for(let r=0;r<8;r++)for(let c=0;c<8;c++){const x=46+36*c,y=40+36*r,so=SOIL[SG[r][c]];let fill,lbl='',tc;
@@ -103,14 +105,16 @@ const id='ABCDEFGH'[c]+(r+1),v=PRODNOW[id]!=null?PRODNOW[id]:so[1];tot+=v;wt+=so
 if(layer==='soil')fill=so[2];else{fill=mix(PS,v);lbl=String(v);tc=v>=55?'#F1EFE8':'#412402'}
 s+=`<rect x="${x}" y="${y}" width="36" height="36" fill="${fill}"/>`;if(lbl)s+=`<text x="${x+18}" y="${y+18}" text-anchor="middle" dominant-baseline="central" font-size="11" fill="${tc}">${lbl}</text>`}
 if(layer==='soil'){for(let i=0;i<=8;i++)s+=ln(46+36*i,40,46+36*i,328,'#ffffff',0.6,' opacity="0.7"')+ln(46,40+36*i,334,40+36*i,'#ffffff',0.6,' opacity="0.7"');SL.forEach(p=>s+=`<polyline points="${p}" fill="none" stroke="#2C2C2A" stroke-width="1.1"/>`)}
-s+=BORDER+creek(layer==='soil'?.9:.55)+ROADS+railSVG(.5);
+s+=fences(true)+BORDER+creek(layer==='soil'?.9:.55)+ROADS+railSVG(.5);
 if(layer==='soil'){const cnt={};SG.join('').split('').forEach(k=>cnt[k]=(cnt[k]||0)+1);
 Object.keys(SOIL).forEach((k,i)=>{ly=376+22*i;const so=SOIL[k];s+=`<rect x="40" y="${ly-7}" width="20" height="14" fill="${so[2]}" stroke="#888780" stroke-width="0.5"/><text x="68" y="${ly}" dominant-baseline="central" ${TX}>${so[0]}${SCL[k]&&SCL[k]!=='breaks'?' '+SCL[k]:''} · ${fmt(cnt[k]*2.5)} ac (${so[3]})</text>`});
 ly+=24;s+=ln(40,ly,60,ly,'#2C2C2A',1.1)+`<text x="68" y="${ly}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Soil lines; each cell takes its main soil</text>`;
-ly+=20;s+=`<text x="40" y="${ly}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Acres: grid count, record in brackets</text>`}
+ly+=20;s+=`<text x="40" y="${ly}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Acres: grid count, record in brackets</text>`
+ly+=20;s+=edgeKey(ly)}
 else{[[15,'15'],[40,'40'],[60,'60'],[80,'80']].forEach((p,i)=>{const x=40+80*i;s+=`<rect x="${x}" y="369" width="20" height="14" fill="${mix(PS,p[0])}" stroke="#888780" stroke-width="0.5"/><text x="${x+26}" y="376" dominant-baseline="central" ${TX}>${p[1]}</text>`});
 ly=404;s+=`<text x="40" y="${ly}" dominant-baseline="central" ${TX}>Productivity now · Soil Index ${(100*tot/wt).toFixed(1)}%</text>`;
-ly+=22;s+=`<text x="40" y="${ly}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Clay upland and Grant–Nash values are estimates*</text>`}}
+ly+=22;s+=`<text x="40" y="${ly}" dominant-baseline="central" font-size="11" style="fill:var(--text-secondary)">Clay upland and Grant–Nash values are estimates*</text>`
+ly+=20;s+=edgeKey(ly)}}
 for(const id in plan){const[x,y]=xy(id);s+=`<rect x="${x+2}" y="${y+2}" width="32" height="32" fill="none" stroke="#185FA5" stroke-width="2" stroke-dasharray="4 3"/>`+(layer==='use'?`<rect x="${x+20}" y="${y+20}" width="13" height="13" fill="url(#${T[plan[id]][0]})" stroke="#185FA5" stroke-width="1"/>`:'')}
 'ABCDEFGH'.split('').forEach((L,c)=>s+=`<text x="${64+36*c}" y="28" text-anchor="middle" ${TX}>${L}</text>`);
 for(let r=0;r<8;r++)s+=`<text x="350" y="${58+36*r}" text-anchor="middle" dominant-baseline="central" ${TX}>${r+1}</text>`;
