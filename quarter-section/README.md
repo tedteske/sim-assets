@@ -16,7 +16,7 @@ The game doc (`quarter_section_v0_1.md`) carries the full loader, with error mes
 
 ## Versions
 
-- **v1.2.0** — Imo Road and Robertson Road labeled on every layer. Commit: see git log.
+- **v1.2.0** — Imo Road and Robertson Road labeled on every layer. Commit `6600c1a4fb8174014e0a98305b7d67afe9fcba3b`.
 - **v1.1.0** — field edges (where land use changes) on every layer. Commit `554ca4ea5bf0ab83d1e015ce70cece1f29638d49`. In use from game doc v0.1.11.
 - **v1.0.0** — first CDN release. Commit `b906e1417f0debbd8f6c63645c6c9a446fec96c5`.
 
