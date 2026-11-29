@@ -1,4 +1,4 @@
-/* Quarter Section layered map renderer v1.1.0
+/* Quarter Section layered map renderer v1.2.0
    Reads game state from window.QS and draws into <div id="qs">.
    Fixed data (soils, elevation, creek, roads) lives here; only QS changes per map. */
 (function(){
@@ -32,7 +32,8 @@ const DEFS='<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWi
 +pat('pc',8,'#EAF3DE',ln(4,0,4,8,'#3B6D11',1.2)+ln(4,3,6.8,1.2,'#639922',0.9)+ln(4,7,1.2,5.2,'#639922',0.9))
 +pat('po',6,'#D3D1C7',ln(0,3,6,3,'#5F5E5A',1,' stroke-dasharray="2 1"'))
 +pat('pb',6,'#D9B98C',dot(1.5,1.5,1,'#633806')+dot(4.5,4.5,0.8,'#854F0B'))+'</defs>';
-const ROADS='<rect x="28" y="40" width="16" height="306" fill="#BA7517"/><rect x="28" y="330" width="306" height="16" fill="#BA7517"/>'+ln(36,44,36,326,'#FAC775',1,' stroke-dasharray="6 6"')+ln(48,338,330,338,'#FAC775',1,' stroke-dasharray="6 6"');
+const RL=(t,x,y,w,rot)=>`<g transform="translate(${x},${y})${rot?' rotate(-90)':''}"><rect x="${-w/2}" y="-6" width="${w}" height="12" rx="2" fill="#BA7517"/><text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="500" fill="#FFF8EC">${t}</text></g>`;
+const ROADS='<rect x="28" y="40" width="16" height="306" fill="#BA7517"/><rect x="28" y="330" width="306" height="16" fill="#BA7517"/>'+ln(36,44,36,326,'#FAC775',1,' stroke-dasharray="6 6"')+ln(48,338,330,338,'#FAC775',1,' stroke-dasharray="6 6"')+RL('Imo Road',36,250,52,true)+RL('Robertson Road',272,338,76,false);
 const BORDER='<rect x="46" y="40" width="288" height="288" fill="none" stroke="#412402" stroke-width="2"/>';
 const creek=op=>`<path d="${CREEK}" fill="none" stroke="#185FA5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="${op}"/>`;
 function xy(id){const c=id.charCodeAt(0)-65,r=+id[1]-1;return[46+36*c,40+36*r,c,r]}
