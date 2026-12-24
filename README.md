@@ -5,6 +5,7 @@ Shared, read-only assets for Ted's interactive historical simulations, served th
 Each game has its own folder:
 
 - `quarter-section/` — layered map renderer for *Quarter Section* (Cherokee Outlet homestead, 1893–1910).
+- `thermocline/` — layered probability map renderer for *THERMOCLINE* (Bayesian anti-submarine warfare search game).
 
 Load a file by pinning a commit (or a release tag, if one exists):
 
