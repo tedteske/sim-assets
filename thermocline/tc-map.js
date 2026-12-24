@@ -1,6 +1,16 @@
-/* THERMOCLINE layered map renderer v1.0.0
+/* THERMOCLINE layered map renderer v1.1.0
    Reads game state from window.TC and draws into <div id="tc">.
    This file only draws. The computed grid in the engine is the source of truth.
+
+   v1.1.0: keeps the top-right corner clear for the app's own buttons,
+   highlights the selected buttons in any host, accepts packed state.
+
+   PACKED STATE (preferred; tc_pack.py writes it)
+   POST, PREV and PRIOR may be strings: rows joined by '/', two base-62
+   characters a cell (0-9A-Za-z), in units of U percent (default 0.01).
+   '--' is land. SEARCHED may be a string: one base-62 count a cell.
+   CK is a checksum over those strings; the map warns if it fails.
+   Send LK or PRIOR, not both. The map works out the other one.
 
    STATE (window.TC)
    TITLE     mission strip text
@@ -32,9 +42,19 @@ const LONG={p:'passive',a:'active',p360:'passive 360',a360:'active 360',mad:'MAD
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const id=(r,c)=>String.fromCharCode(65+r)+c;
 const rc=k=>[k.charCodeAt(0)-65,+k.slice(1)];
-const CSS='<style>#tc [hidden]{display:none!important}#tc .tr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}#tc .tl{font-size:13px;color:var(--text-secondary);min-width:52px}#tc button{font-size:13px;padding:6px 10px}#tc button[aria-pressed=true]{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent)}#tc select{font-size:16px;flex:1;min-width:0}#tc g[data-c]{cursor:pointer;outline:none}#tc g[data-c]:focus-visible rect{stroke:#D85A30;stroke-width:2}#tc .lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--text-secondary);margin:8px 0}#tc .lg span{display:inline-flex;align-items:center;gap:4px}#tc .lg i{width:14px;height:12px;border:.5px solid #878787;display:inline-block}</style>';
+const ON='background:#0C447C!important;color:#fff!important;border-color:#0C447C!important;font-weight:500!important';
+const CSS='<style>#tc [hidden]{display:none!important}#tc .th{min-height:44px;padding-right:112px;margin-bottom:8px;font-size:13px;line-height:1.4;color:var(--text-secondary);display:flex;align-items:center}#tc .tr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}#tc .ly{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}#tc .tl{font-size:13px;color:var(--text-secondary);min-width:52px}#tc button{font-size:13px!important;padding:7px 10px!important;min-height:36px;white-space:nowrap}#tc .ly button{padding:7px 2px!important;min-width:0}#tc button[aria-pressed=true]{'+ON+'}#tc select{font-size:16px;flex:1;min-width:0}#tc g[data-c]{cursor:pointer;outline:none}#tc g[data-c]:focus-visible rect{stroke:#D85A30;stroke-width:2}#tc .lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--text-secondary);margin:8px 0}#tc .lg span{display:inline-flex;align-items:center;gap:4px}#tc .lg i{width:14px;height:12px;border:.5px solid #878787;display:inline-block}</style>';
+const B62='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',PK=['POST','PREV','PRIOR','SEARCHED'];
+function unpack(I){
+const S=Object.assign({},I),U=I.U||.01;let h=0,n=0;
+PK.forEach(k=>{if(typeof I[k]==='string')for(const c of I[k])h=(h*31+c.charCodeAt(0))%99991;n+=typeof I[k]==='string'?1:0});
+S.bad=n>0&&I.CK!==h;
+PK.slice(0,3).forEach(k=>{if(typeof I[k]==='string')S[k]=I[k].split('/').map(w=>(w.match(/../g)||[]).map(q=>q==='--'?null:+((B62.indexOf(q[0])*62+B62.indexOf(q[1]))*U).toFixed(4)))});
+if(typeof I.SEARCHED==='string'){S.SEARCHED={};I.SEARCHED.split('/').forEach((w,r)=>[...w].forEach((c,i)=>{const v=B62.indexOf(c);if(v>0)S.SEARCHED[id(r,i)]=v}))}
+return S}
 
-function start(S){
+function start(I){
+const S=I?unpack(I):I;
 const root=document.getElementById('tc');if(!root)return;
 const P=S&&S.POST;
 if(!P||!P.length||P.some(w=>w.length!==P[0].length)){root.textContent='Map data is missing or uneven. Use the text grid this turn.';return}
@@ -53,7 +73,7 @@ layers.push(['terrain','Terrain']);
 const bt=(k,v,t)=>`<button type="button" data-k="${k}" data-v="${v}">${t}</button>`;
 const row=(l,b,x)=>`<div class="tr"${x||''}><span class="tl">${l}</span>${b}</div>`;
 root.innerHTML=CSS+'<div style="padding:.5rem 0">'
-+row('Layer',layers.map(l=>bt('layer',l[0],l[1])).join(''))
++`<div class="th">${esc(S.TITLE||'')}</div>`+`<div class="tr ly" role="group" aria-label="Layer">${layers.map(l=>bt('layer',l[0],l[1])).join('')}</div>`
 +row('Shading',bt('shade','bands','Fixed bands')+bt('shade','rel','Relative'),' id="tcsh"')
 +row('View',bt('view','full','Whole chart')+bt('view','zoom','Zoom to cell'))
 +'<div id="tcmap"></div><div id="tcleg" class="lg"></div>'
@@ -69,11 +89,12 @@ root.innerHTML=CSS+'<div style="padding:.5rem 0">'
 const band=v=>v<1?0:v<5?1:v<10?2:v<18?3:4;
 const coast=(r,c)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const y=r+a,x=c+b;if(y>=0&&y<R&&x>=0&&x<C&&P[y][x]===null)return true}return false};
 const delta=(r,c)=>P[r][c]-base[r][c];
+const looks=k=>{const v=srch[k];return v?v.length||v:0};
 const sg=(n,d)=>(n<0?'\u2212':'+')+Math.abs(n).toFixed(d);
 function paint(r,c,z){
 const v=P[r][c];
 if(st.layer==='terrain')return[coast(r,c)?'#9FE1CB':PALE,''];
-if(st.layer==='searched'){const n=(srch[id(r,c)]||[]).length;return[SC[Math.min(3,Math.ceil(n/2))],n||'',n>4?'#26215C':null]}
+if(st.layer==='searched'){const n=looks(id(r,c));return[SC[Math.min(3,Math.ceil(n/2))],n||'',n>4?'#26215C':null]}
 if(st.layer==='change'){const d=delta(r,c),m=Math.abs(d),i=m<.05?-1:m<.5?0:m<2?1:2;return[i<0?'#F7F7F7':(d>0?UP:DN)[i],z?(m<.05?'·':sg(d,1)):m<.5?'·':sg(d,0)]}
 const q=st.shade==='bands'?band(v):Math.min(4,Math.floor(5*v/(mx||1)));
 return[BL[q],z?v.toFixed(1):Math.round(v)<1?'·':Math.round(v),q>3?PALE:null]}
@@ -123,15 +144,16 @@ if(M.includes('searched'))h+=ic('searched','Searched point');
 if(line.size)h+=sw('#A32D2D','Quarantine line');
 if(target)h+=`<span><i style="border:2px dashed ${MARK}"></i>Target, revealed</span>`;
 if(Math.abs(sum-100)>1.5)h+=`<span style="color:var(--text-danger)">Check the data: cells sum to ${sum.toFixed(1)}%, not 100%</span>`;
+if(S.bad)h+='<span style="color:var(--text-danger)">Checksum failed: a number was miscopied. Ask for the map again.</span>';
 $('tcleg').innerHTML=h}
 
 function say(){
 const[r,c]=rc(sel),v=P[r][c],o=$('tcout');
 if(v===null){o.textContent=sel+': land. Probability is always zero here.';return}
 let t=`${sel}: ${v.toFixed(2)}%${S.LAST?' after '+S.LAST:''}.`;
-if(S.PRIOR&&S.NORM!=null){const l=S.LK&&S.LK[sel]!=null?S.LK[sel]:1;t+=` Prior ${S.PRIOR[r][c].toFixed(2)}% × likelihood ${l.toFixed(3)} / normalizer ${S.NORM.toFixed(2)}%.`}
+if(S.NORM!=null&&(S.PRIOR||S.LK)){const n=S.NORM/100,l=S.LK?(S.LK[sel]!=null?S.LK[sel]:1):null,p=S.PRIOR?S.PRIOR[r][c]:v*n/l,q=l!=null?l:p?v*n/p:0;t+=` Prior ${p.toFixed(2)}% × likelihood ${l!=null?q.toFixed(3):'about '+q.toFixed(2)} / normalizer ${S.NORM.toFixed(2)}%.`}
 if(base)t+=` Change this turn: ${sg(delta(r,c),2)} points.`;
-if(S.SEARCHED)t+=srch[sel]?` Searched turn${srch[sel].length>1?'s':''} ${srch[sel].join(', ')}.`:' No real look yet.';
+if(S.SEARCHED){const n=looks(sel);t+=n?` ${n} real look${n>1?'s':''}${Array.isArray(srch[sel])?', turns '+srch[sel].join(', '):''}.`:' No real look yet.'};
 if(coast(r,c))t+=' Touches land.';
 if(sel===S.PLAYER)t+=' Your station.';
 if(sel===target)t+=' The target was here.';
